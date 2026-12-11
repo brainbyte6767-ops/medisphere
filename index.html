@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+<title>MediSphere</title>
+<meta name="claude:search" content="MediSphere is a phone-style healthcare app prototype with sample data. Find hospitals and doctors, compare diagnostic test prices, build a test plan, view blood banks, ambulances, health products and medicine reminders, and try an SOS screen. Teal hospital look.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* phone-width app: header, one view at a time, bottom tabs */
+:root{--bg:#EEF6F5;--card:#fff;--fg:#10302F;--mute:#557371;--line:#D3E6E3;--brand:#0B7A75;--on:#fff;--soft:#DDF3EE;--sos:#C62F3B}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0C1A1A;--card:#142727;--fg:#E6F4F2;--mute:#99B8B5;--line:#264241;--brand:#3CC2B4;--on:#06201E;--soft:#173733;--sos:#E4545F;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0C1A1A;--card:#142727;--fg:#E6F4F2;--mute:#99B8B5;--line:#264241;--brand:#3CC2B4;--on:#06201E;--soft:#173733;--sos:#E4545F;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif}
+*{box-sizing:border-box}
+.app{max-width:460px;margin:0 auto;padding-block:14px 90px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{display:flex;align-items:center;gap:10px}header svg{width:42px;height:42px}header b{font-size:21px}header small{display:block;color:var(--mute)}
+.note{font-size:12px;color:var(--mute);margin:8px 0}
+h2{font-size:18px;margin:16px 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}.row>div{min-width:0}
+.m{color:var(--mute);font-size:13px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;padding:9px 13px;background:var(--brand);color:var(--on);font-weight:600;flex:none}
+button.alt{background:var(--soft);color:var(--fg)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+input,select{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);margin-bottom:10px}
+.sos{width:100%;background:var(--sos);color:#fff;font-size:19px;padding:18px;margin:6px 0 12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid button{background:var(--card);color:var(--fg);border:1px solid var(--line);text-align:left;padding:14px}
+.grid span{display:block;font-weight:400;font-size:12px;color:var(--mute)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px))}
+nav button{background:none;color:var(--mute);flex:1;max-width:90px;padding:9px 2px;font-size:13px}nav button[aria-current="page"]{background:var(--soft);color:var(--fg)}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(74px + env(safe-area-inset-bottom,0px));max-width:420px;margin:auto;background:var(--fg);color:var(--bg);padding:11px;border-radius:10px;text-align:center}
+</style>
+<div class="app">
+<header><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="M">
+<rect width="512" height="512" rx="116" fill="#0B7A75"/>
+<path d="M112 392V170L256 322L400 170V392" fill="none" stroke="#fff" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M234 82h44v40h40v44h-40v40h-44v-40h-40v-44h40z" fill="#8EF0D2"/>
+</svg>
+<div><b>MediSphere</b><small>Find care. Plan tests. Get help.</small></div></header>
+<p class="note">Prototype. All hospitals, doctors, prices and ratings shown are made-up examples.</p>
+<main id="v"></main>
+</div>
+<div id="toast" role="status" hidden></div>
+<nav id="nav"></nav>
+<script>
+const hospitals=[["Sample City Hospital",1.8,4.5,"Cardiology, Orthopaedics",true],["Example Care Centre",3.2,4.2,"Paediatrics, Gynaecology",false],["Demo Multispeciality",5.0,4.7,"Neurology, Oncology",true]];
+const doctors=[["Dr. A (sample)","Cardiologist",600],["Dr. B (sample)","Dermatologist",450],["Dr. C (sample)","Paediatrician",400],["Dr. D (sample)","General Physician",300],["Dr. E (sample)","Orthopaedic",550]];
+const tests={"DEXA Scan":[1500,1800,1300],"Complete Blood Count":[300,350,280],"Thyroid Profile":[550,500,620],"Lipid Profile":[600,650,540],"MRI Scan":[6500,7200,6000],"ECG":[250,300,220]};
+const centres=[["Centre A",2,4.5],["Centre B",4,4.7],["Centre C",3,4.2]];
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+const save=()=>{try{localStorage.setItem("ms-plan",JSON.stringify(plan));localStorage.setItem("ms-meds",JSON.stringify(meds))}catch(e){}};
+let plan=load("ms-plan",[]),meds=load("ms-meds",[{n:"Example medicine",t:"09:00",d:false}]);
+let view="home",q={test:"DEXA Scan",spec:"All",emg:false,sort:"price"};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const card=(t,s,b="")=>`<div class="card row"><div><b>${t}</b><div class="m">${s}</div></div>${b}</div>`;
+const btn=(a,l,arg="",c="")=>`<button class="${c}" data-a="${a}" data-x="${arg}">${l}</button>`;
+let tt;function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2600)}
+const views={
+home:()=>`${btn("go","SOS Emergency","sos","sos")}<div class="grid">${[["hosp","Hospitals","Nearby and filtered"],["doc","Doctors","By speciality"],["tests","Tests","Compare prices"],["plan","Test planner",plan.length+" in your plan"],["blood","Blood banks","Find nearby"],["amb","Ambulance","Types of service"],["shop","Health shop","Devices and aids"],["meds","Reminders","Your schedule"]].map(x=>`<button data-a="go" data-x="${x[0]}">${x[1]}<span>${x[2]}</span></button>`).join("")}</div>`,
+sos:()=>`<h2>Emergency</h2><div class="card"><b>Dial 112</b><div class="m">India's emergency number. This prototype does not place calls, share location or send an ambulance. In a real emergency, dial 112 from your phone.</div></div>${card("Nearest hospital with emergency","Sample City Hospital, 1.8 km (example)")}${btn("msg","Alert my emergency contacts","Demo only: no message was sent","alt")}`,
+hosp:()=>`<h2>Hospitals</h2>${btn("emg",q.emg?"Show all hospitals":"Show emergency only","","alt")}<p></p>`+hospitals.filter(h=>!q.emg||h[4]).map(h=>card(h[0],`${h[1]} km · rating ${h[2]}/5<br>${h[3]}<br>${h[4]?"Emergency services":"No emergency services"}`)).join(""),
+doc:()=>`<h2>Doctors</h2><select id="spec" aria-label="Speciality">${["All",...doctors.map(d=>d[1])].map(s=>`<option ${s==q.spec?"selected":""}>${s}</option>`).join("")}</select>`+doctors.filter(d=>q.spec=="All"||d[1]==q.spec).map(d=>card(d[0],`${d[1]} · ₹${d[2]}`,btn("msg","Request","Demo request noted. Nothing was booked."))).join(""),
+tests:()=>{const key={price:i=>tests[q.test][i],dist:i=>centres[i][1],rate:i=>-centres[i][2]}[q.sort];return `<h2>Compare tests</h2><select id="test" aria-label="Test">${Object.keys(tests).map(t=>`<option ${t==q.test?"selected":""}>${t}</option>`).join("")}</select><select id="sort" aria-label="Sort by">${[["price","Lowest price first"],["dist","Nearest first"],["rate","Top rated first"]].map(s=>`<option value="${s[0]}" ${s[0]==q.sort?"selected":""}>${s[1]}</option>`).join("")}</select>`+[0,1,2].sort((a,b)=>key(a)-key(b)).map(i=>card(`${centres[i][0]} · ₹${tests[q.test][i]}`,`${centres[i][1]} km · rating ${centres[i][2]}/5`,btn("add","Add",i))).join("")+`<p class="note">Choose tests with advice from a qualified doctor.</p>`},
+plan:()=>`<h2>Test planner</h2>`+(plan.length?plan.map((p,i)=>card(esc(p.t),`${esc(p.c)} · ₹${p.p} · ${p.d?"Completed":"Pending"}`,`<div>${btn("done",p.d?"Undo":"Done",i,"alt")} ${btn("del","Remove",i,"alt")}</div>`)).join("")+card("Estimated total","₹"+plan.reduce((s,p)=>s+p.p,0)):`<div class="card">Your plan is empty. Add a test to compare and track it here.</div>${btn("go","Compare tests","tests")}`),
+blood:()=>`<h2>Blood banks</h2>`+card("Sample Blood Bank","2.4 km · open 24 hours<br>Confirm availability by phone")+card("Example Blood Centre","4.1 km · 9 am to 8 pm<br>Confirm availability by phone"),
+amb:()=>`<h2>Ambulance</h2>`+card("Sample Ambulance Service","Basic life support · availability not confirmed")+card("Example Cardiac Ambulance","Advanced life support · availability not confirmed")+`<p class="note">In an emergency dial 112.</p>`,
+shop:()=>`<h2>Health shop</h2>`+[["Digital thermometer",199],["Blood pressure monitor",1499],["Glucose monitor",899],["First-aid kit",349],["Walking stick",450]].map(p=>card(p[0],`₹${p[1]} · sample seller`,btn("msg","Add","Demo only: no order is placed"))).join(""),
+meds:()=>`<h2>Medicine reminders</h2>`+meds.map((m,i)=>card(esc(m.n),`${esc(m.t)} · ${m.d?"Taken":"Not taken yet"}`,btn("take",m.d?"Undo":"Taken",i,"alt"))).join("")+`<form id="f" class="card"><input id="mn" placeholder="Medicine name" aria-label="Medicine name" required><input id="mt" type="time" aria-label="Time" required><button>Save reminder</button><p class="note">Follow your doctor's schedule. This prototype does not send notifications.</p></form>`
+};
+function render(){$("#v").innerHTML=views[view]();$("#nav").innerHTML=[["home","Home"],["hosp","Hospitals"],["doc","Doctors"],["tests","Tests"],["plan","Plan"]].map(n=>`<button data-a="go" data-x="${n[0]}" ${view==n[0]?'aria-current="page"':""}>${n[1]}</button>`).join("")}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a,x=b.dataset.x;
+if(a=="go"){view=x;scrollTo(0,0)}if(a=="emg")q.emg=!q.emg;if(a=="msg")return toast(x);
+if(a=="add"){const c=centres[x][0];if(plan.some(p=>p.t==q.test&&p.c==c))return toast("Already in your plan");plan.push({t:q.test,c,p:tests[q.test][x],d:false});toast("Added to your test plan")}
+if(a=="done")plan[x].d=!plan[x].d;if(a=="del")plan.splice(x,1);if(a=="take")meds[x].d=!meds[x].d;save();render()});
+document.addEventListener("change",e=>{if(["test","sort","spec"].includes(e.target.id)){q[e.target.id]=e.target.value;render()}});
+document.addEventListener("submit",e=>{e.preventDefault();meds.push({n:$("#mn").value,t:$("#mt").value,d:false});save();render()});
+render();
+</script>
+</html>
